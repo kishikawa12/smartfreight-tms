@@ -1,0 +1,12 @@
+package com.smartfreight.tmsapi.dto;
+
+import java.time.LocalDateTime;
+
+// The partner ETA API's answer: which shipment, its carrier and when it should arrive
+public record ShipmentEtaDto(
+        String shipmentId,
+        String reference,
+        String status,
+        String carrierId,
+        LocalDateTime estimatedDelivery
+) {}

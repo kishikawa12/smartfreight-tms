@@ -3,6 +3,7 @@ package com.smartfreight.tmsapi.service;
 import com.smartfreight.tmsapi.dto.ShipmentCreateDto;
 import com.smartfreight.tmsapi.dto.ShipmentDetailDto;
 import com.smartfreight.tmsapi.dto.ShipmentDto;
+import com.smartfreight.tmsapi.dto.ShipmentEtaDto;
 import com.smartfreight.tmsapi.dto.TrackingEventDto;
 import com.smartfreight.tmsapi.model.Carrier;
 import com.smartfreight.tmsapi.model.Route;
@@ -66,7 +67,22 @@ public class ShipmentService {
         return shipments.stream().map(this::toDto).toList();
     }
 
-    public ShipmentDetailDto getShipmentDetail(String shipmentId, boolean etaPreview) {
+    public ShipmentDetailDto getShipmentDetail(String shipmentId) {
+        return toDetailDto(findShipment(shipmentId));
+    }
+
+    /** The estimated delivery: the shipment's creation time plus its carrier's average transit time. */
+    public ShipmentEtaDto getEstimatedDelivery(String shipmentId) {
+        Shipment shipment = findShipment(shipmentId);
+        Map<String, Carrier> carriers = carrierRepository.findAll().stream()
+                .collect(Collectors.toMap(Carrier::getId, c -> c));
+        Carrier carrier = carriers.get(shipment.getCarrierId());
+        LocalDateTime estimatedDelivery = shipment.getCreatedAt().plusHours(Math.round(carrier.getAvgTransitDays() * 24));
+        return new ShipmentEtaDto(shipment.getId(), shipment.getReference(), shipment.getStatus(),
+                shipment.getCarrierId(), estimatedDelivery);
+    }
+
+    private Shipment findShipment(String shipmentId) {
         // Reference numbers (e.g. SF-2024-001) are never valid UUIDs — skip the id
         // lookup entirely to avoid an internal NoResultException from Hibernate.
         boolean looksLikeReference = shipmentId.matches("SF-\\d{4}-.*");
@@ -74,9 +90,8 @@ public class ShipmentService {
                 ? shipmentRepository.findWithTrackingEventsByReference(shipmentId)
                 : shipmentRepository.findWithTrackingEventsById(shipmentId)
                         .or(() -> shipmentRepository.findWithTrackingEventsByReference(shipmentId));
-        Shipment shipment = found.orElseThrow(
+        return found.orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Shipment not found"));
-        return toDetailDto(shipment, etaPreview);
     }
 
     /**
@@ -161,22 +176,13 @@ public class ShipmentService {
                 s.getCurrency(), s.getCreatedAt(), s.getUpdatedAt(), s.getCustomerName(), s.getNotes());
     }
 
-    private ShipmentDetailDto toDetailDto(Shipment shipment, boolean etaPreview) {
-        List<TrackingEventDto> events = shipment.getTrackingEvents().stream()
+    private ShipmentDetailDto toDetailDto(Shipment s) {
+        List<TrackingEventDto> events = s.getTrackingEvents().stream()
                 .map(this::toTrackingDto)
                 .toList();
-        // ETA preview: the shipment's creation time plus its carrier's average transit time
-        LocalDateTime estimatedDelivery = null;
-        if (etaPreview) {
-            Map<String, Carrier> carriers = carrierRepository.findAll().stream()
-                    .collect(Collectors.toMap(Carrier::getId, c -> c));
-            Carrier carrier = carriers.get(shipment.getCarrierId());
-            estimatedDelivery = shipment.getCreatedAt().plusHours(Math.round(carrier.getAvgTransitDays() * 24));
-        }
-        return new ShipmentDetailDto(shipment.getId(), shipment.getReference(), shipment.getStatus(),
-                shipment.getOrigin(), shipment.getDestination(), shipment.getWeightKg(), shipment.getCarrierId(),
-                shipment.getQuotedPrice(), shipment.getCurrency(), shipment.getCreatedAt(), shipment.getUpdatedAt(),
-                shipment.getCustomerName(), shipment.getNotes(), events, estimatedDelivery);
+        return new ShipmentDetailDto(s.getId(), s.getReference(), s.getStatus(), s.getOrigin(),
+                s.getDestination(), s.getWeightKg(), s.getCarrierId(), s.getQuotedPrice(),
+                s.getCurrency(), s.getCreatedAt(), s.getUpdatedAt(), s.getCustomerName(), s.getNotes(), events);
     }
 
     private TrackingEventDto toTrackingDto(TrackingEvent t) {
