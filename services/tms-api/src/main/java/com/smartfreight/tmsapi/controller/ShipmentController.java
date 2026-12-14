@@ -40,7 +40,7 @@ public class ShipmentController {
         return shipmentService.getShipmentDetail(shipmentId);
     }
 
-    /** Partner ETA API: when a shipment should arrive, by id or reference number. */
+    /** Third-party ETA API: when a shipment should arrive, by id or reference number. */
     @GetMapping("/{shipmentId}/eta")
     public ShipmentEtaDto getEstimatedDelivery(@PathVariable String shipmentId) {
         return shipmentService.getEstimatedDelivery(shipmentId);

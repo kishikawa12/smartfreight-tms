@@ -24,7 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** The partner ETA API: the shipment's creation time plus its carrier's average transit time. */
+/** The third-party ETA API: the shipment's creation time plus its carrier's average transit time. */
 class ShipmentServiceEtaTest {
 
     private static final LocalDateTime CREATED = LocalDateTime.of(2026, 11, 1, 9, 30);
@@ -71,7 +71,7 @@ class ShipmentServiceEtaTest {
     }
 
     @Test
-    void partnersCanAskByReferenceNumber() {
+    void thirdPartiesCanAskByReferenceNumber() {
         when(shipments.findWithTrackingEventsByReference("SF-2026-0000AAAA"))
                 .thenReturn(Optional.of(shipment("SF-2026-0000AAAA", "carrier-1")));
 
